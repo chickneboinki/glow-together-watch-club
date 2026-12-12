@@ -17,3 +17,7 @@
 - [x] Vet US English news, entertainment, local news and free sports feeds from the supplied repositories (18 feeds; LocalTV repository unavailable)
 - [x] Replace non-US/mixed-language entries and polish the channel guide
 - [x] Verify feed responses, guide pages, compilation and focused catalog rules; visual playback remains a manual check
+
+# Bulk US playlist import
+- [x] Import metadata-identified US English feeds including Adult Swim and Cartoon Network without playback checks
+- [ ] Keep the large guide browseable and clearly label unverified feeds

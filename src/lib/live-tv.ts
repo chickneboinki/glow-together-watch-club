@@ -1,16 +1,15 @@
-export const LIVE_CATEGORIES = ["All", "24/7 Anime & Cartoons", "News", "Sports Highlights", "Movies & Series", "Space & Nature"] as const;
+import { IMPORTED_CHANNELS } from "./live-tv-imported";
+
+export const LIVE_CATEGORIES = ["All", "24/7 Anime & Cartoons", "News", "Sports Highlights", "Movies & Series", "Space & Nature", "More Channels"] as const;
 export type LiveCategory = typeof LIVE_CATEGORIES[number];
 export type LiveChannel = {
   id: string; name: string; category: Exclude<LiveCategory, "All">;
   tag: string; description: string; language: "English"; country: "US";
-  url: string; publisher: string; unavailableReason?: string;
+  url: string; publisher: string; unavailableReason?: string; unverified?: boolean;
 };
 
-// Curated US English broadcaster/FAST feeds discovered through iptv-org and Free-TV.
-// Never blindly import M3U entries: country membership alone proves neither language nor rights.
-// Master/variant manifests and a media segment checked with preview-origin CORS on 2026-12-12.
-// No paid-channel restreams, unlockers, foreign or mixed-language channels. Feeds can change.
-export const LIVE_CHANNELS: LiveChannel[] = [
+// Keep existing stations first, then add English US playlist entries without playback checks.
+const CURATED_CHANNELS: LiveChannel[] = [
   {
     "id": "bloomberg",
     "name": "Bloomberg TV",
@@ -205,6 +204,9 @@ export const LIVE_CHANNELS: LiveChannel[] = [
     "publisher": "American Kennel Club"
   }
 ];
+
+const curatedUrls = new Set(CURATED_CHANNELS.map(channel => channel.url));
+export const LIVE_CHANNELS: LiveChannel[] = [...CURATED_CHANNELS, ...IMPORTED_CHANNELS.filter(channel => !curatedUrls.has(channel.url))];
 
 export const SLEEP_MINUTES = [15, 30, 45, 60] as const;
 export function sleepDeadline(minutes: number, now: number): number | null {

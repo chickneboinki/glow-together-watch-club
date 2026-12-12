@@ -30,8 +30,10 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Preserve the target TanStack runtime and generated Cloud integrations when importing source; this avoids reverting framework pins or backend bindings.
-- Define live channel feeds and sleep durations in `src/lib/live-tv.ts` and play them through the existing native CustomPlayer; this keeps channel filtering and playback controls consistent.
+- Define live catalog composition and sleep durations in `src/lib/live-tv.ts`, with bulk playlist snapshots in `src/lib/live-tv-imported.ts`, and use CustomPlayer; this keeps large imports separate from playback logic.
 - Store the Live TV channel and category in validated URL search state; this makes guides shareable and preserves navigation history.
 - Keep Live TV channel search in validated URL state and explicitly label curated feeds with country/language metadata; this keeps the US English-only catalog auditable without trusting playlist membership.
 - Keep Live TV public and restrict its catalog to identifiable free broadcaster/distributor HLS feeds; this avoids paid-channel restreams and third-party unlockers.
 - Collect a real email for new password accounts while preserving legacy username sign-in; this keeps Cloud email authentication usable without breaking older identities.
+
+- Render bulk Live TV catalogs incrementally and label unchecked playlist entries without claiming live availability; this keeps mobile browsing fast and feed status honest.
