@@ -1,9 +1,14 @@
 # Import roadmap
-- [ ] Import source and preserve existing capabilities
-- [ ] Connect Cloud tables, policies, email and Google sign-in
-- [ ] Add Live TV guide and native player integration
-- [ ] Check available compilation and direct service signals
-- [ ] Existing records and users: awaiting exports
-- [ ] TMDB metadata: awaiting secure API key
-
-- [ ] Preserve requested account tables without adding new profile fields
+- [x] Import the source, assets, and original service paths
+- [x] Connect all eight Cloud tables and RLS policies
+- [x] Configure email auto-confirm and managed Google sign-in
+- [x] Save TMDB and admin keys; verify TMDB metadata
+- [x] Add Live TV navigation, category guide, and native player controls
+- [x] Verify six broadcaster media feeds; disable unavailable Sky News and NASA feeds
+- [x] Fix the shared player render loop and pass focused regression checks
+- [x] Check current compilation and direct page/service responses
+- [x] Retain existing account fields without adding new profile data
+- [ ] Existing records and users: awaiting per-table CSV/JSON and user exports from the original project
+- [ ] Sky News and NASA native playback: awaiting usable public legal HLS feeds
+- [ ] Visual playback, fullscreen/touch/sleep behavior, real email/Google sign-in, existing playback providers and imported-account ownership: awaiting manual verification and user exports
+- [ ] Cutover: awaiting publication and external-caller review

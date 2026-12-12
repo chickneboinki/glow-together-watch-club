@@ -44,7 +44,10 @@ import {
   type PlayerPreferences,
   type SubtitleCue,
   type SubtitleSettings,
+  type SubtitleTrack,
 } from "./types/player";
+
+const EMPTY_SUBTITLES: SubtitleTrack[] = [];
 
 type GestureFeedback = {
   type: "volume" | "brightness" | "seek";
@@ -55,7 +58,7 @@ type GestureFeedback = {
 export function CustomPlayer({
   title,
   servers,
-  subtitles = [],
+  subtitles = EMPTY_SUBTITLES,
   poster,
   storageKey = "default",
   autoPlay = false,
@@ -172,7 +175,12 @@ export function CustomPlayer({
   useEffect(() => {
     if (!preferencesLoaded) return;
     const track = subtitles.find(item => languageMatches(item.language, appPrefs.subtitleLanguage));
-    setPreferences(current => ({ ...current, subtitlesEnabled: appPrefs.subtitlesEnabled && Boolean(track), subtitleTrackId: track?.id ?? null, subtitleSettings: appPrefs.subtitleSettings }));
+    setPreferences(current => {
+      const subtitlesEnabled = appPrefs.subtitlesEnabled && Boolean(track);
+      const subtitleTrackId = track?.id ?? null;
+      if (current.subtitlesEnabled === subtitlesEnabled && current.subtitleTrackId === subtitleTrackId && current.subtitleSettings === appPrefs.subtitleSettings) return current;
+      return { ...current, subtitlesEnabled, subtitleTrackId, subtitleSettings: appPrefs.subtitleSettings };
+    });
   }, [preferencesLoaded, subtitles, appPrefs.subtitlesEnabled, appPrefs.subtitleLanguage, appPrefs.subtitleSettings]);
 
   useEffect(() => {
