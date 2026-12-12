@@ -20,4 +20,4 @@
 
 # Bulk US playlist import
 - [x] Import metadata-identified US English feeds including Adult Swim and Cartoon Network without playback checks
-- [ ] Keep the large guide browseable and clearly label unverified feeds
+- [x] Keep the large guide browseable with 60-feed batches and clearly label unverified feeds
