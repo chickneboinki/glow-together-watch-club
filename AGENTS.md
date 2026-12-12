@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Preserve the target TanStack runtime and generated Cloud integrations when importing source; this avoids reverting framework pins or backend bindings.
+- Define live channel feeds and sleep durations in `src/lib/live-tv.ts` and play them through the existing native CustomPlayer; this keeps channel filtering and playback controls consistent.
+- Keep Live TV public and restrict its catalog to identifiable free broadcaster/distributor HLS feeds; this avoids paid-channel restreams and third-party unlockers.
+- Collect a real email for new password accounts while preserving legacy username sign-in; this keeps Cloud email authentication usable without breaking older identities.

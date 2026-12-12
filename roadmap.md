@@ -5,3 +5,5 @@
 - [ ] Check available compilation and direct service signals
 - [ ] Existing records and users: awaiting exports
 - [ ] TMDB metadata: awaiting secure API key
+
+- [ ] Preserve requested account tables without adding new profile fields
