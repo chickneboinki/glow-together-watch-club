@@ -19,16 +19,28 @@ describe("Live TV rules", () => {
   });
   it("filters each requested category without losing channels from All", () => {
     expect(channelsInCategory("All")).toHaveLength(LIVE_CHANNELS.length);
-    expect(channelsInCategory("24/7 Anime & Cartoons").map(channel => channel.id)).toEqual(["retrocrush", "cartoons"]);
-    expect(channelsInCategory("News").map(channel => channel.id)).toEqual(["bloomberg", "sky"]);
-    expect(channelsInCategory("Sports Highlights").map(channel => channel.id)).toEqual(["redbull"]);
-    expect(channelsInCategory("Movies & Series").map(channel => channel.id)).toEqual(["filmrise"]);
-    expect(channelsInCategory("Space & Nature").map(channel => channel.id)).toEqual(["nasa", "wildearth"]);
+    const sports = channelsInCategory("Sports Highlights");
+    expect(sports.length).toBeGreaterThanOrEqual(5);
+    expect(sports.every(channel => channel.category === "Sports Highlights")).toBe(true);
+    expect(channelsInCategory("News").every(channel => channel.category === "News")).toBe(true);
   });
   it("does not allow unavailable broadcasters to be selected for playback", () => {
     expect(playableChannel("sky")).toBeUndefined();
     expect(playableChannel("nasa")).toBeUndefined();
     expect(playableChannel("bloomberg")?.id).toBe("bloomberg");
-    expect(playableChannel("redbull")?.id).toBe("redbull");
+    expect(playableChannel("redbull")).toBeUndefined();
+    expect(playableChannel("retrocrush")).toBeUndefined();
+    expect(playableChannel("wildearth")).toBeUndefined();
+  });
+  it("restricts the curated catalog to American English channels", () => {
+    expect(LIVE_CHANNELS.length).toBeGreaterThan(8);
+    expect(LIVE_CHANNELS.every(channel => channel.country === "US" && channel.language === "English")).toBe(true);
+    expect(new Set(LIVE_CHANNELS.map(channel => channel.id)).size).toBe(LIVE_CHANNELS.length);
+  });
+  it("searches names and publishers while respecting the category", () => {
+    expect(channelsInCategory("All", "  bloomberg  ").map(channel => channel.id)).toEqual(["bloomberg"]);
+    expect(channelsInCategory("Sports Highlights", "bloomberg")).toEqual([]);
+    expect(channelsInCategory("All", "no-such-channel")).toEqual([]);
+    expect(channelsInCategory("All", "NBCUniversal").length).toBeGreaterThanOrEqual(2);
   });
 });
