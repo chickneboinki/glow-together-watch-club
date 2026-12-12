@@ -37,3 +37,5 @@ use the editor.
 - Collect a real email for new password accounts while preserving legacy username sign-in; this keeps Cloud email authentication usable without breaking older identities.
 
 - Render bulk Live TV catalogs incrementally and label unchecked playlist entries without claiming live availability; this keeps mobile browsing fast and feed status honest.
+- Keep real XMLTV parsing and 15-minute source caching in `live-epg.server.ts`, expose bounded public reads through `live-epg.functions.ts`, and share pure timing helpers in `live-epg.ts`; this avoids large browser downloads and fabricated schedules.
+- Render the schedule grid in `components/live/ChannelGuide.tsx` and persist channel favorites only in browser storage after hydration; this keeps public viewing independent of account data.

@@ -15,9 +15,10 @@ type Props = {
   channels: LiveChannel[]; schedules: Map<string, ChannelSchedule>; now: number; windowStart: number;
   selectedId: string; previewId?: string | undefined; favorites: string[]; channelNumbers: Map<string, number>;
   onWindowChange: (start: number) => void; onSelect: (channel: LiveChannel, program?: GuideProgram) => void;
+  onPreview: (channel: LiveChannel, program: GuideProgram) => void;
   onFavorite: (id: string) => void;
 };
-export function ChannelGuide({ channels, schedules, now, windowStart, selectedId, previewId, favorites, channelNumbers, onWindowChange, onSelect, onFavorite }: Props) {
+export function ChannelGuide({ channels, schedules, now, windowStart, selectedId, previewId, favorites, channelNumbers, onWindowChange, onSelect, onPreview, onFavorite }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const windowEnd = windowStart + 4 * 3_600_000;
   const ticks = Array.from({ length: 8 }, (_, index) => windowStart + index * 30 * 60_000);
@@ -62,7 +63,7 @@ export function ChannelGuide({ channels, schedules, now, windowStart, selectedId
                 const live = program.start <= now && program.end > now;
                 const left = Math.max(program.start, windowStart);
                 const right = Math.min(program.end, windowEnd);
-                return <Button variant="ghost" key={program.id} className={cn("epg-program", live && "epg-program-live", program.end <= now && "epg-program-past", previewId === program.id && "epg-program-preview")} style={{ left: `${(left - windowStart) / (windowEnd - windowStart) * 100}%`, width: `${(right - left) / (windowEnd - windowStart) * 100}%` }} title={`${program.title} · ${guideTime(program.start)} – ${guideTime(program.end)}`} onClick={() => onSelect(channel, program)}>
+                return <Button variant="ghost" key={program.id} className={cn("epg-program", live && "epg-program-live", program.end <= now && "epg-program-past", previewId === program.id && "epg-program-preview")} style={{ left: `${(left - windowStart) / (windowEnd - windowStart) * 100}%`, width: `${(right - left) / (windowEnd - windowStart) * 100}%` }} title={`${program.title} · ${guideTime(program.start)} – ${guideTime(program.end)}`} onMouseEnter={() => onPreview(channel, program)} onFocus={() => onPreview(channel, program)} onClick={() => onSelect(channel, program)}>
                   <strong>{program.title}</strong><small>{live ? `${minutesRemaining(program, now)}m left` : guideTime(program.start)}</small>
                 </Button>;
               })}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { channelsInCategory, LIVE_CHANNELS, playableChannel, SLEEP_MINUTES, sleepDeadline } from "@/lib/live-tv";
+import { channelsInCategory, cleanChannelName, LIVE_CHANNELS, playableChannel, SLEEP_MINUTES, sleepDeadline } from "@/lib/live-tv";
+import { currentProgram, nextProgram, minutesRemaining, programProgress, xmltvTime, type GuideProgram } from "@/lib/live-epg";
 
 describe("Live TV rules", () => {
   it("provides precisely the requested sleep timer choices", () => {
@@ -46,5 +47,38 @@ describe("Live TV rules", () => {
   it("includes the requested Adult Swim and Cartoon Network English feeds", () => {
     expect(channelsInCategory("All", "Adult Swim").some(channel => channel.name === "Adult Swim" && channel.unverified)).toBe(true);
     expect(channelsInCategory("24/7 Anime & Cartoons", "Cartoon Network").some(channel => channel.name.includes("Cartoon Network") && channel.unverified)).toBe(true);
+  });
+  it("groups cooking channels in their dedicated category", () => {
+    const food = channelsInCategory("Food & Cooking");
+    expect(food.some(channel => channel.name === "America's Test Kitchen")).toBe(true);
+    expect(food.some(channel => channel.name === "Cooking Panda")).toBe(true);
+    expect(food.some(channel => channel.name === "Gordon Ramsay's Hell's Kitchen")).toBe(true);
+  });
+  it("cleans imported Nickelodeon labels without losing the station name", () => {
+    expect(cleanChannelName('like Gecko) Chrome/156.0.0.0 Safari/537.36" group-title="Kids",Nickelodeon (United States)')).toBe("Nickelodeon");
+    expect(channelsInCategory("All", "Nickelodeon").some(channel => channel.name === "Nickelodeon")).toBe(true);
+  });
+});
+
+describe("Real TV program timing", () => {
+  const start = Date.UTC(2026, 11, 12, 20, 0);
+  const current: GuideProgram = { id: "current", channelId: "nick", title: "Current show", subtitle: "", description: "", start, end: start + 30 * 60_000, image: "", rating: "", episode: "", badges: [] };
+  const next: GuideProgram = { ...current, id: "next", title: "Next show", start: current.end, end: current.end + 30 * 60_000 };
+  it("shows 18 minutes remaining and 40 percent progress twelve minutes into a half-hour program", () => {
+    const now = start + 12 * 60_000;
+    expect(minutesRemaining(current, now)).toBe(18);
+    expect(programProgress(current, now)).toBe(40);
+  });
+  it("rolls over to the next program exactly at the broadcast boundary", () => {
+    expect(currentProgram([current, next], current.end)?.id).toBe("next");
+    expect(nextProgram([current, next], start)?.id).toBe("next");
+  });
+  it("never generates program listings when a schedule is missing", () => {
+    expect(currentProgram([], start)).toBeUndefined();
+    expect(nextProgram([], start)).toBeUndefined();
+  });
+  it("reads the published XMLTV timezone rather than assuming local time", () => {
+    expect(xmltvTime("20261212200000 -0600")).toBe(Date.UTC(2026, 11, 13, 2, 0));
+    expect(xmltvTime("20261212200000 +0000")).toBe(start);
   });
 });
