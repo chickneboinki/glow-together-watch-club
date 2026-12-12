@@ -1,6 +1,6 @@
 import { IMPORTED_CHANNELS } from "./live-tv-imported";
 
-export const LIVE_CATEGORIES = ["All", "24/7 Anime & Cartoons", "News", "Sports Highlights", "Movies & Series", "Space & Nature", "More Channels"] as const;
+export const LIVE_CATEGORIES = ["All", "24/7 Anime & Cartoons", "Food & Cooking", "News", "Sports Highlights", "Movies & Series", "Space & Nature", "More Channels"] as const;
 export type LiveCategory = typeof LIVE_CATEGORIES[number];
 export type LiveChannel = {
   id: string; name: string; category: Exclude<LiveCategory, "All">;
@@ -206,7 +206,16 @@ const CURATED_CHANNELS: LiveChannel[] = [
 ];
 
 const curatedUrls = new Set(CURATED_CHANNELS.map(channel => channel.url));
-export const LIVE_CHANNELS: LiveChannel[] = [...CURATED_CHANNELS, ...IMPORTED_CHANNELS.filter(channel => !curatedUrls.has(channel.url))];
+export function cleanChannelName(name: string): string {
+  // EXTINF attributes may contain commas; take the display name after group-title.
+  const label = name.includes('group-title=') ? name.replace(/^.*group-title="[^"]*",/, "") : name;
+  return label.replace(/\s*\(United States\)\s*/gi, "").trim();
+}
+export const LIVE_CHANNELS: LiveChannel[] = [...CURATED_CHANNELS, ...IMPORTED_CHANNELS.filter(channel => !curatedUrls.has(channel.url))].map(channel => ({
+  ...channel,
+  name: cleanChannelName(channel.name),
+  category: /cooking|food|kitchen|chef|recipe|tastemade|bon appetit|hungry/i.test(`${channel.name} ${channel.description}`) ? "Food & Cooking" : channel.category,
+}));
 
 export const SLEEP_MINUTES = [15, 30, 45, 60] as const;
 export function sleepDeadline(minutes: number, now: number): number | null {

@@ -21,3 +21,9 @@
 # Bulk US playlist import
 - [x] Import metadata-identified US English feeds including Adult Swim and Cartoon Network without playback checks
 - [x] Keep the large guide browseable with 60-feed batches and clearly label unverified feeds
+
+# Reference-style program guide
+- [ ] Add Food & Cooking, clean station names, and saved favorites
+- [ ] Connect cached real program schedules with honest unavailable states
+- [ ] Build preview, timeline grid, countdowns, and player program details
+- [ ] Check compilation and direct schedule responses without broad testing
