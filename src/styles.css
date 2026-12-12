@@ -605,15 +605,35 @@ video:not([style*="filter"]):fullscreen, .player-fs video:not([style*="filter"])
 .live-page { padding-bottom: 3rem; }
 .live-dot { display: inline-block; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--primary); }
 .live-on-air { display: inline-flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 700; color: var(--primary); }
-.live-channel { height: 112px; width: 100%; justify-content: flex-start; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--secondary); }
-.live-channel:hover { background: var(--secondary); border-color: var(--muted-foreground); }
+/* Station cards: editorial numbers, category accents, and visible play controls. */
+.live-heading, .live-guide-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.live-collection-badge { display: flex; flex-shrink: 0; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 999px; padding: 11px 16px; font-size: 11px; color: var(--muted-foreground); background: var(--secondary); }
+.live-now { border: 1px solid var(--border); border-radius: 16px; padding: 12px; background: color-mix(in oklch, var(--secondary) 55%, var(--background)); }
+.live-pill { display: inline-block; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 10px; color: var(--muted-foreground); }
+.live-sports-note { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 16px; align-items: center; border: 1px solid color-mix(in oklch, var(--primary) 25%, var(--border)); border-radius: 12px; padding: 20px; background: color-mix(in oklch, var(--primary) 4%, var(--background)); }
+.live-count { font-family: var(--font-sans); font-size: 11px; color: var(--muted-foreground); background: var(--secondary); border-radius: 5px; padding: 4px 8px; }
+.live-search { display: flex; align-items: center; gap: 10px; width: 280px; max-width: 100%; border: 1px solid var(--border); background: var(--secondary); border-radius: 8px; padding: 10px 12px; color: var(--muted-foreground); }
+.live-search:focus-within { border-color: var(--primary); }
+.live-search input { min-width: 0; width: 100%; background: transparent; color: var(--foreground); font-size: 12px; outline: none; }
+.live-channel { --station-accent: var(--live-finance); display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: left; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: linear-gradient(145deg, color-mix(in oklch, var(--station-accent) 5%, var(--secondary)), var(--background)); cursor: pointer; transition: border-color 160ms, background 160ms; }
+.live-channel[data-category="Sports Highlights"] { --station-accent: var(--live-sport); }
+.live-channel[data-category="24/7 Anime & Cartoons"] { --station-accent: var(--live-anime); }
+.live-channel[data-category="Movies & Series"] { --station-accent: var(--live-cartoons); }
+.live-channel[data-category="Space & Nature"] { --station-accent: var(--live-space); }
+.live-channel:hover { border-color: var(--station-accent); }
+.live-channel:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .live-channel-selected, .live-channel-selected:hover { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 7%, var(--background)); }
-.live-channel-logo { display: grid; place-items: center; width: 60px; height: 60px; flex-shrink: 0; border-radius: 6px; background: var(--live-logo-surface); color: var(--live-logo-ink); font-family: var(--font-display); font-size: 14px; font-weight: 800; }
-.live-channel-logo[data-channel="bloomberg"] { color: var(--live-finance); }
-.live-channel-logo[data-channel="redbull"] { color: var(--live-sport); }
-.live-channel-logo[data-channel="retrocrush"] { color: var(--live-anime); }
-.live-channel-logo[data-channel="cartoons"], .live-channel-logo[data-channel="filmrise"] { color: var(--live-cartoons); }
-.live-channel-logo[data-channel="nasa"] { color: var(--live-space); }
-.live-channel-logo[data-channel="wildearth"] { color: var(--live-nature); }
+.live-card-top { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 18px 0; }
+.live-card-number { font-size: 10px; letter-spacing: 2px; color: var(--muted-foreground); }
+.live-card-status { display: flex; align-items: center; gap: 6px; font-size: 9px; letter-spacing: 1px; color: var(--primary); }
+.live-card-main { display: grid; grid-template-columns: 56px minmax(0,1fr) 30px; align-items: center; gap: 12px; width: 100%; padding: 16px 18px 12px; }
+.live-channel-logo { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 10px; border: 1px solid color-mix(in oklch, var(--station-accent) 22%, var(--border)); background: color-mix(in oklch, var(--station-accent) 10%, var(--live-logo-surface)); color: var(--station-accent); font-family: var(--font-display); font-size: 13px; font-weight: 800; letter-spacing: -0.5px; }
+.live-card-play { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; color: var(--muted-foreground); }
+.live-channel-selected .live-card-play { color: var(--primary); border-color: var(--primary); }
+.live-card-description { display: block; flex: 1; width: 100%; min-height: 48px; padding: 0 18px 14px; font-size: 11px; line-height: 1.6; color: var(--muted-foreground); }
+.live-card-bottom { display: flex; justify-content: space-between; gap: 8px; width: 100%; border-top: 1px solid var(--border); padding: 10px 18px; font-size: 9px; letter-spacing: 0.5px; color: var(--muted-foreground); }
+.live-empty { padding: 48px 20px; border: 1px dashed var(--border); border-radius: 12px; text-align: center; }
+@media (max-width: 639px) { .live-heading, .live-guide-heading { flex-direction: column; align-items: flex-start; } .live-search { width: 100%; } .live-now { padding: 6px; } .live-sports-note { grid-template-columns: auto minmax(0,1fr); padding: 16px; gap: 12px; } .live-sports-note > button { grid-column: 2; justify-self: start; } }
+@media (prefers-reduced-motion: reduce) { .live-channel { transition: none; } }
 .google-sign-in, .google-sign-in:hover { background: var(--google-background); border: 1px solid var(--google-border); color: var(--google-foreground); }
 .group\/player:fullscreen video[style*="filter"], video[style*="filter"]:fullscreen { filter: var(--video-picture-chain,) brightness(var(--gesture-brightness, 1)) !important; }
