@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { channelsInCategory, LIVE_CHANNELS, SLEEP_MINUTES, sleepDeadline } from "@/lib/live-tv";
+import { channelsInCategory, LIVE_CHANNELS, playableChannel, SLEEP_MINUTES, sleepDeadline } from "@/lib/live-tv";
 
 describe("Live TV rules", () => {
   it("provides precisely the requested sleep timer choices", () => {
@@ -12,7 +12,7 @@ describe("Live TV rules", () => {
   });
   it("only supplies public HTTPS HLS feeds for native playback", () => {
     expect(LIVE_CHANNELS.length).toBeGreaterThan(0);
-    for (const channel of LIVE_CHANNELS) {
+    for (const channel of LIVE_CHANNELS.filter(channel => !channel.unavailableReason)) {
       expect(new URL(channel.url).protocol).toBe("https:");
       expect(new URL(channel.url).pathname.endsWith(".m3u8")).toBe(true);
     }
@@ -20,9 +20,15 @@ describe("Live TV rules", () => {
   it("filters each requested category without losing channels from All", () => {
     expect(channelsInCategory("All")).toHaveLength(LIVE_CHANNELS.length);
     expect(channelsInCategory("24/7 Anime & Cartoons").map(channel => channel.id)).toEqual(["retrocrush", "cartoons"]);
-    expect(channelsInCategory("News").map(channel => channel.id)).toEqual(["bloomberg"]);
+    expect(channelsInCategory("News").map(channel => channel.id)).toEqual(["bloomberg", "sky"]);
     expect(channelsInCategory("Sports Highlights").map(channel => channel.id)).toEqual(["redbull"]);
     expect(channelsInCategory("Movies & Series").map(channel => channel.id)).toEqual(["filmrise"]);
     expect(channelsInCategory("Space & Nature").map(channel => channel.id)).toEqual(["nasa", "wildearth"]);
+  });
+  it("does not allow unavailable broadcasters to be selected for playback", () => {
+    expect(playableChannel("sky")).toBeUndefined();
+    expect(playableChannel("nasa")).toBeUndefined();
+    expect(playableChannel("bloomberg")?.id).toBe("bloomberg");
+    expect(playableChannel("redbull")?.id).toBe("redbull");
   });
 });
