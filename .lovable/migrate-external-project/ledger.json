@@ -1,0 +1,100 @@
+[
+  {
+    "capability": "code",
+    "source": "GitHub TanStack app",
+    "outcome": "import",
+    "status": "in_progress",
+    "next_action": "Import source preserving target runtime"
+  },
+  {
+    "capability": "schema",
+    "source": "Eight application tables and RLS",
+    "outcome": "migrate",
+    "status": "in_progress",
+    "next_action": "Apply schema to Cloud"
+  },
+  {
+    "capability": "records",
+    "source": "No exports bundled",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "Supply per-table CSV or JSON exports"
+  },
+  {
+    "capability": "auth identities",
+    "source": "No user export bundled",
+    "outcome": "migrate",
+    "status": "pending",
+    "next_action": "Supply original user IDs and emails; verify first-login email ownership and new password"
+  },
+  {
+    "capability": "authorization",
+    "source": "Owner policies and protected roles",
+    "outcome": "migrate",
+    "status": "in_progress",
+    "next_action": "Apply and inspect access policies"
+  },
+  {
+    "capability": "uploaded file bytes",
+    "source": "Bundled public assets",
+    "outcome": "preserve",
+    "status": "in_progress",
+    "next_action": "Import assets"
+  },
+  {
+    "capability": "external providers",
+    "source": "TMDB and existing playback sources",
+    "outcome": "preserve",
+    "status": "pending",
+    "next_action": "Supply TMDB_API_KEY and verify providers"
+  },
+  {
+    "capability": "public endpoints",
+    "source": "Sports feed and media transports",
+    "outcome": "preserve",
+    "status": "in_progress",
+    "next_action": "Import original endpoint paths"
+  },
+  {
+    "capability": "callbacks",
+    "source": "Google and email auth",
+    "outcome": "migrate",
+    "status": "in_progress",
+    "next_action": "Use managed auth"
+  },
+  {
+    "capability": "webhooks",
+    "source": "None detected",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": "None"
+  },
+  {
+    "capability": "schedules",
+    "source": "No schedule declarations detected",
+    "outcome": "not_applicable",
+    "status": "verified",
+    "next_action": "None"
+  },
+  {
+    "capability": "secrets",
+    "source": "TMDB_API_KEY and managed keys",
+    "outcome": "preserve",
+    "status": "pending",
+    "next_action": "Secure TMDB key entry"
+  },
+  {
+    "capability": "cutover",
+    "source": "Not published",
+    "outcome": "pending",
+    "status": "pending",
+    "next_action": "Publish and review external callers"
+  },
+  {
+    "capability": "verification",
+    "source": "User requests no browser tests or suites",
+    "outcome": "manual",
+    "status": "pending",
+    "next_action": "Check compilation logs and direct read-only signals"
+  }
+]
