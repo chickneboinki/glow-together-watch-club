@@ -6,8 +6,10 @@ import { CustomPlayer } from "@/components/player";
 import { Button } from "@/components/ui/button";
 import { LIVE_CATEGORIES, LIVE_CHANNELS, channelsInCategory, type LiveCategory } from "@/lib/live-tv";
 import { cn } from "@/lib/utils";
+import { z } from "zod";
 
 export const Route = createFileRoute("/live")({
+  validateSearch: z.object({ category: z.string().optional(), channel: z.string().optional() }),
   head: () => ({ meta: [
     { title: "Live TV & 24/7 Channels — BirchOS TV" },
     { name: "description", content: "Watch free live news, classic anime, cartoons, sports highlights, and space and nature channels on BirchOS TV." },
@@ -20,15 +22,17 @@ export const Route = createFileRoute("/live")({
 });
 
 function LiveTV() {
-  const [category, setCategory] = useState<LiveCategory>("All");
-  const [selectedId, setSelectedId] = useState("bloomberg");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const category: LiveCategory = LIVE_CATEGORIES.find(value => value === search.category) ?? "All";
+  const selectedId = LIVE_CHANNELS.find(channel => channel.id === search.channel)?.id ?? "bloomberg";
   const [autoPlay, setAutoPlay] = useState(false);
   const [error, setError] = useState("");
   const selected = LIVE_CHANNELS.find(channel => channel.id === selectedId) ?? LIVE_CHANNELS[0];
   const servers = useMemo(() => selected ? [{ id: selected.id, name: selected.name, url: selected.url, type: "hls" as const, priority: 0 }] : [], [selected]);
   const channels = channelsInCategory(category);
   if (!selected) return null;
-  const tune = (id: string) => { setSelectedId(id); setAutoPlay(true); setError(""); };
+  const tune = (id: string) => { void navigate({ search: previous => ({ ...previous, channel: id }), resetScroll: false }); setAutoPlay(true); setError(""); };
   return <Shell>
     <div className="live-page mx-auto max-w-[1440px] pt-8 sm:pt-12">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -48,7 +52,7 @@ function LiveTV() {
       </section>
       <section className="mt-10 border-t border-border pt-7" aria-label="Channel guide">
         <div className="mb-5 flex items-center justify-between"><h2 className="flex items-center gap-2 font-display text-xl font-bold"><Tv className="size-5" />Channel guide</h2><span className="text-xs text-muted-foreground">24/7 & live</span></div>
-        <div className="mb-6 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Channel categories">{LIVE_CATEGORIES.map(value => <Button key={value} role="tab" aria-selected={category === value} variant={category === value ? "default" : "secondary"} size="sm" className="shrink-0" onClick={() => setCategory(value)}>{value}</Button>)}</div>
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-2" role="tablist" aria-label="Channel categories">{LIVE_CATEGORIES.map(value => <Button key={value} role="tab" aria-selected={category === value} variant={category === value ? "default" : "secondary"} size="sm" className="shrink-0" onClick={() => void navigate({ search: previous => ({ ...previous, category: value }), resetScroll: false })}>{value}</Button>)}</div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" role="tabpanel" aria-label={category}>
           {channels.map(channel => <Button key={channel.id} variant="ghost" className={cn("live-channel", selectedId === channel.id && "live-channel-selected")} onClick={() => tune(channel.id)} aria-pressed={selectedId === channel.id}>
             <span className="live-channel-logo" data-channel={channel.id}>{channel.tag}</span>
