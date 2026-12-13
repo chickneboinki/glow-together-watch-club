@@ -27,3 +27,7 @@
 - [ ] Connect cached real program schedules with honest unavailable states
 - [ ] Build preview, timeline grid, countdowns, and player program details
 - [ ] Check compilation and direct schedule responses without broad testing
+
+# Episode skip repair
+- [x] Guard early outro/ad completion events and stale episode transitions across players
+- [x] Run only focused playback regressions and one browser event check

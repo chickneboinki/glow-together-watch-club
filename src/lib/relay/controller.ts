@@ -138,7 +138,7 @@ export async function openProxied(iframe: HTMLIFrameElement, url: string, active
           __handleBridgeState?: { intro?: unknown; outro?: unknown; localIntro?: unknown; localOutro?: unknown };
           intro?: unknown;
           outro?: unknown;
-          jwplayer?: (id?: string) => { getPosition?: () => number; seek?: (t: number) => void } | null;
+          jwplayer?: (id?: string) => { getPosition?: () => number; getDuration?: () => number; seek?: (t: number) => void } | null;
         };
         const bridge = bridgeWin.__handleBridgeState;
         const intro = readSkipInterval(bridge?.intro ?? bridge?.localIntro ?? bridgeWin.intro);
@@ -152,7 +152,8 @@ export async function openProxied(iframe: HTMLIFrameElement, url: string, active
           const jw = typeof bridgeWin.jwplayer === "function" ? (bridgeWin.jwplayer("megaplay-player") ?? bridgeWin.jwplayer()) : null;
           const video = win.document.querySelector("video");
           const pos = typeof jw?.getPosition === "function" ? Number(jw.getPosition()) : (video ? video.currentTime : NaN);
-          const seg = activeSkipSegment(pos, { intro, outro });
+          const duration = jw?.getDuration?.() ?? video?.duration ?? 0;
+          const seg = activeSkipSegment(pos, { intro, outro }, duration);
           if (seg && Date.now() - lastAutoSeekAt > 4000) {
             if ((seg.kind === "intro" && prefs.autoSkipIntro) || (seg.kind === "outro" && prefs.autoSkipOutro)) {
               lastAutoSeekAt = Date.now();

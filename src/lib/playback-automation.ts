@@ -9,12 +9,21 @@ export type PlaybackAutoPrefs = {
 export type SkipInterval = { start: number; end: number };
 export type SkipTimes = { intro: SkipInterval | null; outro: SkipInterval | null };
 
-export function activeSkipSegment(time: number, skips: SkipTimes): { kind: "intro" | "outro"; start: number; end: number } | null {
+export function isOutroTime(time: number, duration: number): boolean {
+  return Number.isFinite(time) && Number.isFinite(duration) && duration > 120
+    && time >= Math.max(120, duration * 0.6) && time <= duration + 1;
+}
+
+export function isEpisodeComplete(time: number, duration: number): boolean {
+  return isOutroTime(time, duration) && time >= Math.max(duration * 0.85, duration - 30);
+}
+
+export function activeSkipSegment(time: number, skips: SkipTimes, duration = 0): { kind: "intro" | "outro"; start: number; end: number } | null {
   if (!Number.isFinite(time) || time < 0) return null;
   if (skips.intro && skips.intro.end > skips.intro.start && time >= skips.intro.start && time < skips.intro.end - 0.5) {
     return { kind: "intro", start: skips.intro.start, end: skips.intro.end };
   }
-  if (skips.outro && skips.outro.end > skips.outro.start && time >= skips.outro.start && time < skips.outro.end - 0.5) {
+  if (skips.outro && isOutroTime(skips.outro.start, duration) && Number.isFinite(skips.outro.end) && skips.outro.end <= duration + 1 && skips.outro.end > skips.outro.start && time >= skips.outro.start && time < skips.outro.end - 0.5) {
     return { kind: "outro", start: skips.outro.start, end: skips.outro.end };
   }
   return null;
@@ -100,6 +109,9 @@ function trySkipInRoot(root: Document | ShadowRoot, win: Window | null, prefs: P
     const jw = (win as MaybeJwWindow | null)?.jwplayer;
     const player = typeof jw === "function" ? (jw("megaplay-player") ?? jw()) : null;
     const video = root.querySelector<HTMLVideoElement>("video");
+    const position = player?.getPosition?.() ?? video?.currentTime ?? 0;
+    const duration = player?.getDuration?.() ?? video?.duration ?? 0;
+    if (kind === "outro" && (!isOutroTime(position, duration) || target <= position || target > duration)) continue;
     if (player?.seek) player.seek(target);
     else if (video && Number.isFinite(video.duration) && target > video.currentTime && target <= video.duration) video.currentTime = target;
     else continue;
@@ -131,7 +143,7 @@ export function tryAutoSkipInDocument(doc: Document | null, prefs: PlaybackAutoP
   return null;
 }
 
-type JwInstance = { seek?: (t: number) => void; getPosition?: () => number };
+type JwInstance = { seek?: (t: number) => void; getPosition?: () => number; getDuration?: () => number };
 type MaybeJwWindow = Window & { jwplayer?: (id?: string) => JwInstance | null };
 
 /** Seek the active player iframe to targetSeconds (supports MegaPlay JW Player, same-origin <video>, and postMessage embeds). */

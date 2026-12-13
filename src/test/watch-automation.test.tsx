@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/anime-resolver.functions", () => ({ fetchSkipTimes: vi.fn(), resolveAnimeDub: vi.fn() }));
 vi.mock("@/lib/anime-lookup", async () => {
@@ -9,6 +9,9 @@ import { WatchView } from "@/components/fx/WatchView";
 import { getPlaybackAutoPrefs, setPlaybackAutoPrefs } from "@/lib/playback-automation";
 
 const { toggleFullscreen } = vi.hoisted(() => ({ toggleFullscreen: vi.fn().mockResolvedValue("entered") }));
+const nativeProgress = vi.hoisted(() => ({ current: null as ((time: number, duration: number) => void) | null, starts: [] as number[] }));
+vi.mock("@/components/fx/CustomPlayer", () => ({ CustomPlayer: ({ onProgress, startAt }: { onProgress: (time: number, duration: number) => void; startAt: number }) => { nativeProgress.current = onProgress; nativeProgress.starts.push(startAt); return <div>Native test player</div>; } }));
+const savedProgress = vi.hoisted(() => ({ value: null as { s: number; e: number; time: number; duration: number } | null }));
 vi.mock("@/lib/player-fullscreen", () => ({
   isPlayerFullscreen: () => false,
   onFullscreenChange: () => () => {},
@@ -32,7 +35,7 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("@/lib/party", () => ({ createParty: vi.fn() }));
 vi.mock("@/lib/tmdb.functions", () => ({ tmdb: vi.fn() }));
-vi.mock("@/lib/progress", () => ({ getProgress: () => null, saveProgress: vi.fn(), fmt: String, parsePlayerMessage: (value: unknown) => value }));
+vi.mock("@/lib/progress", () => ({ getProgress: () => savedProgress.value, saveProgress: vi.fn(), fmt: String, parsePlayerMessage: (value: unknown) => value }));
 vi.mock("@/components/fx/Shell", () => ({
   img: () => "", Rail: () => null,
   Shell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -40,11 +43,16 @@ vi.mock("@/components/fx/Shell", () => ({
 }));
 
 afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  savedProgress.value = null;
+  nativeProgress.starts = [];
   state.showData = { chain: [], armEntries: [{ anilist: 100, myanimelist: 100, media: "TV", "themoviedb-season": 1 }] };
   state.isPending = false;
   state.isFetching = false;
   localStorage.removeItem("birchos_playback_auto");
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 it("advances only once to the following episode and keeps DUB on episode changes", () => {
@@ -77,6 +85,63 @@ it("advances BingeAPI once from its native ended event", () => {
   emit("ended", null);
   emit("ended", null);
   expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/watch/tv/$id", params: { id: "1" }, search: { s: 1, e: 6 } });
+  view.unmount();
+});
+
+it("Custom Player 1 ignores early completion and stale native callbacks after advancing", () => {
+  savedProgress.value = { s: 1, e: 1, time: 1400, duration: 1440 };
+  localStorage.setItem("birchos_playback_auto", JSON.stringify({ autoNextEpisode: true }));
+  const view = render(<WatchView id="1" type="tv" s={1} e={1} nextEpisode={{ s: 1, e: 2 }} src="https://framextv.cc/embed/tv/1/1/1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Custom Player 1" }));
+  act(() => nativeProgress.current?.(15, 1440));
+  act(() => nativeProgress.current?.(30, 30));
+  expect(navigate).not.toHaveBeenCalled();
+  const oldProgress = nativeProgress.current;
+  act(() => oldProgress?.(1440, 1440));
+  expect(navigate).toHaveBeenCalledTimes(1);
+  nativeProgress.starts = [];
+  view.rerender(<WatchView id="1" type="tv" s={1} e={2} nextEpisode={{ s: 1, e: 3 }} src="https://framextv.cc/embed/tv/1/1/2" />);
+  expect(nativeProgress.starts.length).toBeGreaterThan(0);
+  expect(nativeProgress.starts.every(time => time === 0)).toBe(true);
+  act(() => oldProgress?.(1440, 1440));
+  act(() => nativeProgress.current?.(1440, 1440));
+  expect(navigate).toHaveBeenCalledTimes(1);
+  view.unmount();
+});
+
+it("ignores early ended and outro signals without showing an outro button", () => {
+  localStorage.setItem("birchos_playback_auto", JSON.stringify({ autoNextEpisode: true, autoSkipOutro: true }));
+  const view = render(<WatchView id="1" type="tv" s={1} e={1} nextEpisode={{ s: 1, e: 2 }} src="https://framextv.cc/embed/tv/1/1/1" />);
+  const stream = screen.getByTitle("Test player").getAttribute("data-stream");
+  fireEvent(window, new CustomEvent("birchos-skip-intervals", { detail: { stream, intro: null, outro: { start: 0, end: 90 } } }));
+  fireEvent(window, new CustomEvent("birchos-playback", { detail: { stream, time: 15, duration: 1440, ended: true } }));
+  fireEvent(window, new CustomEvent("birchos-skipped", { detail: { stream, kind: "outro" } }));
+  expect(screen.queryByRole("button", { name: "Skip Outro ⏭" })).toBeNull();
+  expect(navigate).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it("blocks cascading advances after the route changes and rejects the previous stream", () => {
+  let now = 100_000;
+  vi.spyOn(Date, "now").mockImplementation(() => now);
+  localStorage.setItem("birchos_playback_auto", JSON.stringify({ autoNextEpisode: true }));
+  const view = render(<WatchView id="1" type="tv" s={1} e={1} nextEpisode={{ s: 1, e: 2 }} src="https://framextv.cc/embed/tv/1/1/1" />);
+  const oldPlayer = screen.getByTitle("Test player");
+  const oldStream = oldPlayer.getAttribute("data-stream");
+  const emit = (stream: string | null) => fireEvent(window, new CustomEvent("birchos-playback", { detail: { stream, time: 1440, duration: 1440, ended: true } }));
+  emit(oldStream);
+  expect(navigate).toHaveBeenCalledTimes(1);
+  view.rerender(<WatchView id="1" type="tv" s={1} e={2} nextEpisode={{ s: 1, e: 3 }} src="https://framextv.cc/embed/tv/1/1/2" />);
+  expect(screen.getByTitle("Test player")).not.toBe(oldPlayer);
+  const newStream = screen.getByTitle("Test player").getAttribute("data-stream");
+  emit(oldStream); emit(newStream);
+  expect(navigate).toHaveBeenCalledTimes(1);
+  now += 15_001;
+  emit(oldStream);
+  expect(navigate).toHaveBeenCalledTimes(1);
+  emit(newStream);
+  expect(navigate).toHaveBeenCalledTimes(2);
+  expect(navigate).toHaveBeenLastCalledWith({ to: "/watch/tv/$id", params: { id: "1" }, search: { s: 1, e: 3 } });
   view.unmount();
 });
 

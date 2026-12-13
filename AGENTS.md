@@ -39,3 +39,4 @@ use the editor.
 - Render bulk Live TV catalogs incrementally and label unchecked playlist entries without claiming live availability; this keeps mobile browsing fast and feed status honest.
 - Keep real XMLTV parsing and 15-minute source caching in `live-epg.server.ts`, expose bounded public reads through `live-epg.functions.ts`, and share pure timing helpers in `live-epg.ts`; this avoids large browser downloads and fabricated schedules.
 - Render the schedule grid in `components/live/ChannelGuide.tsx` and persist channel favorites only in browser storage after hydration; this keeps public viewing independent of account data.
+- Validate outro and completion timing in `playback-automation.ts` for both WatchView and relay paths; remount episode players and retain a transition cooldown to reject stale completion events.

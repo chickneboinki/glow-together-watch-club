@@ -9,6 +9,8 @@ import { readBingePlayback } from "@/lib/binge-player";
 import { isPlayerFullscreen, onFullscreenChange, togglePlayerFullscreen } from "@/lib/player-fullscreen";
 import {
   activeSkipSegment,
+  isEpisodeComplete,
+  isOutroTime,
   usePlaybackAutoPrefs,
   seekPlayerFrame,
   setPlaybackAutoPrefs,
@@ -36,6 +38,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   const navigate = useNavigate();
   const [key, setKey] = useState(0);
   const [resume, setResume] = useState(0);
+  const resumeEpisodeRef = useRef("");
   const [fresh, setFresh] = useState(false);
   const last = useRef({ time: 0, duration: 0 });
   const [playTime, setPlayTime] = useState(0);
@@ -53,10 +56,15 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   }, []);
   const binge = useBingeControls(id, stopPlayback);
   const advancedRef = useRef(false);
+  const advanceBlockedUntilRef = useRef(0);
+  const playbackIdentity = `${type}:${id}:${s ?? 1}:${e ?? 1}:${key}`;
+  const playbackIdentityRef = useRef(playbackIdentity);
+  playbackIdentityRef.current = playbackIdentity;
   const advanceEpisode = useCallback(() => {
-    if (type !== "tv" || !nextEpisode || advancedRef.current) return false;
+    if (type !== "tv" || !nextEpisode || advancedRef.current || Date.now() < advanceBlockedUntilRef.current) return false;
     return binge.advance(() => {
     advancedRef.current = true;
+    advanceBlockedUntilRef.current = Date.now() + 15_000;
     keepFullscreenRef.current = autoPrefsRef.current.autoReFullscreen ? `${id}:${nextEpisode.s}:${nextEpisode.e}` : null;
     setFullscreenBlocked(false);
     void navigate({ to: "/watch/tv/$id", params: { id }, search: { s: nextEpisode.s, e: nextEpisode.e } });
@@ -79,6 +87,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   useEffect(() => {
     const p = getProgress(type, id);
     const same = p && (type === "movie" || (p.s === s && p.e === e));
+    resumeEpisodeRef.current = `${type}:${id}:${s ?? 1}:${e ?? 1}`;
     setResume(same ? p.time : 0); setFresh(false);
     last.current = { time: same ? p.time : 0, duration: same ? p.duration : 0 };
   }, [type, id, s, e]);
@@ -97,7 +106,6 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
       if (new URL(activeStream).hostname === "bingeapi.st") {
         const binge = readBingePlayback(ev.data, last.current);
         if (binge) {
-          last.current = { time: binge.time, duration: binge.duration };
           onPlayback(new CustomEvent("birchos-playback", { detail: { ...binge, stream: activeStream } }));
           return;
         }
@@ -111,7 +119,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     };
     const onPlayback = (event: Event) => {
       const data = (event as CustomEvent<{ time: number; duration: number; flush: boolean; ended?: boolean; stream?: string }>).detail;
-      if (!data || data.stream !== frameRef.current?.dataset["stream"]) return;
+      if (!data?.stream || data.stream !== frameRef.current?.dataset["stream"] || playbackIdentityRef.current !== playbackIdentity || advancedRef.current) return;
       const m = parsePlayerMessage(data);
       if (!m) return;
       last.current = { time: m.time, duration: m.duration || last.current.duration };
@@ -123,7 +131,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
           void togglePlayerFullscreen(frameRef.current, true).then(result => setFullscreenBlocked(result === "unsupported"));
         }
       }
-      const atEnd = Boolean(data.ended) && m.duration > 60;
+      const atEnd = Boolean(data.ended) && Date.now() >= advanceBlockedUntilRef.current && isEpisodeComplete(m.time, m.duration);
       if (atEnd && binge.finish()) return;
       if (type === "tv" && atEnd && autoPrefsRef.current.autoNextEpisode && nextEpisode && !advancedRef.current) {
         advanceEpisode();
@@ -137,7 +145,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     const tick = setInterval(() => save(), 10000);
     const onSkipped = (event: Event) => {
       const detail = (event as CustomEvent<{ kind: string; stream: string }>).detail;
-      if (detail?.stream === frameRef.current?.dataset["stream"] && detail.kind === "outro") {
+      if (detail?.stream && detail.stream === frameRef.current?.dataset["stream"] && detail.kind === "outro" && playbackIdentityRef.current === playbackIdentity && isOutroTime(last.current.time, last.current.duration)) {
         save(true);
         advanceEpisode();
       }
@@ -148,7 +156,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     window.addEventListener("birchos-skipped", onSkipped);
     document.addEventListener("visibilitychange", onHide);
     return () => { clearInterval(tick); window.removeEventListener("message", onMsg); window.removeEventListener("birchos-playback", onPlayback); window.removeEventListener("birchos-skip-intervals", onSkipIntervals); window.removeEventListener("birchos-skipped", onSkipped); document.removeEventListener("visibilitychange", onHide); save(true); };
-  }, [d, id, type, s, e, src, nextEpisode, navigate, advanceEpisode]);
+  }, [d, id, type, s, e, src, nextEpisode, navigate, advanceEpisode, playbackIdentity]);
   const isAnime = !!d && d.original_language === "ja" && (d.genres ?? []).some((g: any) => g.id === 16);
   const aniTitles = [d?.original_name, d?.name, d?.original_title, d?.title].filter((x): x is string => Boolean(x));
   const tmdbSeasons = (d?.seasons ?? []).map((x: any) => ({
@@ -231,9 +239,10 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     intro: (audio === "dub" ? playerSkips.intro : null) ?? skipQuery.data?.intro ?? playerSkips.intro,
     outro: (audio === "dub" ? playerSkips.outro : null) ?? skipQuery.data?.outro ?? playerSkips.outro,
   };
-  const activeSkip = activeSkipSegment(playTime, mergedSkips);
+  const activeSkip = activeSkipSegment(playTime, mergedSkips, last.current.duration);
   useEffect(() => {
     if (!activeSkip) return;
+    if (advancedRef.current || Date.now() < advanceBlockedUntilRef.current) return;
     const shouldAuto = (activeSkip.kind === "intro" && autoPrefs.autoSkipIntro) || (activeSkip.kind === "outro" && autoPrefs.autoSkipOutro);
     if (!shouldAuto) return;
     const segKey = `${id}:${s ?? 1}:${e ?? 1}:${activeSkip.kind}:${Math.round(activeSkip.end)}`;
@@ -255,8 +264,17 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   const animeSrc = animeServer === "framextv" ? null : animeServerUrl(animeServer, resolvedDub, audio);
   if (source === "framextv" && isAnime && animeSrc) src = animeSrc;
   else if (source === "framextv" && isAnime && dubUrl && audio === "dub") src = dubUrl;
-  const startAt = fresh ? 0 : Math.floor(resume);
+  const startAt = fresh || resumeEpisodeRef.current !== `${type}:${id}:${s ?? 1}:${e ?? 1}` ? 0 : Math.floor(resume);
   const playSrc = startAt > 5 ? `${src}${src.includes("?") ? "&" : "?"}progress=${startAt}&t=${startAt}` : src;
+  const reportProgress = (time: number, duration: number) => {
+    if (playbackIdentityRef.current !== playbackIdentity || advancedRef.current || !Number.isFinite(time) || !Number.isFinite(duration)) return;
+    last.current = { time, duration };
+    setPlayTime(time);
+    if (Date.now() >= advanceBlockedUntilRef.current && isEpisodeComplete(time, duration) && time >= duration - 0.5) {
+      if (binge.finish()) return;
+      if (autoPrefsRef.current.autoNextEpisode) advanceEpisode();
+    }
+  };
   const skipOverlay = activeSkip ? <Button onClick={() => { if (activeSkip.kind === "outro" && advanceEpisode()) return; seekActivePlayer(activeSkip.end); }} className="absolute bottom-20 right-4 z-20 h-10 rounded-full font-bold text-sm">{activeSkip.kind === "intro" ? "Skip Intro ⏭" : "Skip Outro ⏭"}</Button> : null;
   const party = async () => { if (!d) return; try { const p = await createParty({ media_type: type, media_id: id, title, poster: d.poster_path, is_private: false, ...(type === "tv" ? { season: s ?? 1, episode: e ?? 1 } : {}), ...(isAnime && audio === "dub" ? { audio: "dub", anilist_id: resolvedDub?.aniId ?? null } : {}) }); navigate({ to: "/party/$id", params: { id: p.id } }); } catch { /* signed out */ } };
   const share = () => navigator.clipboard?.writeText(location.href);
@@ -321,12 +339,12 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
               )}
             </div>
           ) : source === "custom2" ? (
-            <CustomPlayer2 key={key} startAt={startAt} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} onProgress={(time, duration) => { last.current = { time, duration }; setPlayTime(time); if (duration > 60 && time >= duration - 0.5) { if (binge.finish()) return; if (autoPrefsRef.current.autoNextEpisode) advanceEpisode(); } }} />
+            <CustomPlayer2 key={playbackIdentity} startAt={startAt} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} onProgress={reportProgress} />
           ) : source === "custom" ? (
-            <CustomPlayer key={key} startAt={startAt} src={playSrc} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} source={customSource} onSourceChange={setCustomSource} frameRef={frameRef} onFullscreen={() => void fullscreen()} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} anime={isAnime ? resolvedDub : null} animeAudio={audio} onProgress={(time, duration) => { last.current = { time, duration }; setPlayTime(time); if (duration > 60 && time >= duration - 0.5) { if (binge.finish()) return; if (autoPrefsRef.current.autoNextEpisode) advanceEpisode(); } }} />
+            <CustomPlayer key={playbackIdentity} startAt={startAt} src={playSrc} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} source={customSource} onSourceChange={setCustomSource} frameRef={frameRef} onFullscreen={() => void fullscreen()} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} anime={isAnime ? resolvedDub : null} animeAudio={audio} onProgress={reportProgress} />
           ) : (
             <Player
-              key={key}
+              key={playbackIdentity}
               src={playSrc}
               title="BirchOS TV Stream Player"
               frameRef={frameRef}

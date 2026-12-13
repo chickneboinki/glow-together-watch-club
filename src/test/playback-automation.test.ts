@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getPlaybackAutoPrefs, setPlaybackAutoPrefs, activeSkipSegment, computeNextEpisode, matchSkipButton, tryAutoSkipInDocument } from "@/lib/playback-automation";
+import { getPlaybackAutoPrefs, setPlaybackAutoPrefs, activeSkipSegment, isEpisodeComplete, computeNextEpisode, matchSkipButton, tryAutoSkipInDocument } from "@/lib/playback-automation";
 
 describe("playback-automation", () => {
   it("matches skip intro and skip outro labels", () => {
@@ -50,7 +50,32 @@ it("uses the selected episode's intro and outro windows", () => {
   const skips = { intro: { start: 10, end: 95 }, outro: { start: 1320, end: 1410 } };
   expect(activeSkipSegment(25, skips)).toEqual({ kind: "intro", start: 10, end: 95 });
   expect(activeSkipSegment(95, skips)).toBeNull();
-  expect(activeSkipSegment(1350, skips)).toEqual({ kind: "outro", start: 1320, end: 1410 });
+  expect(activeSkipSegment(1350, skips, 1440)).toEqual({ kind: "outro", start: 1320, end: 1410 });
+});
+it("ignores early, unknown-duration and out-of-bounds outros while preserving intros", () => {
+  expect(activeSkipSegment(15, { intro: null, outro: { start: 0, end: 90 } }, 1440)).toBeNull();
+  expect(activeSkipSegment(400, { intro: null, outro: { start: 350, end: 450 } }, 1440)).toBeNull();
+  expect(activeSkipSegment(1350, { intro: null, outro: { start: 1320, end: 1410 } })).toBeNull();
+  expect(activeSkipSegment(1350, { intro: null, outro: { start: 1320, end: 1600 } }, 1440)).toBeNull();
+  expect(activeSkipSegment(15, { intro: { start: 0, end: 90 }, outro: null }, 1440)?.kind).toBe("intro");
+});
+it("only accepts real completion, never early ended signals or short ads", () => {
+  expect(isEpisodeComplete(5, 1440)).toBe(false);
+  expect(isEpisodeComplete(30, 30)).toBe(false);
+  expect(isEpisodeComplete(1200, 1440)).toBe(false);
+  expect(isEpisodeComplete(1439, 1440)).toBe(true);
+});
+it("does not auto-seek an early provider outro button", () => {
+  const video = document.createElement("video");
+  Object.defineProperty(video, "duration", { value: 1440 });
+  video.currentTime = 15;
+  const button = document.createElement("button");
+  button.textContent = "Skip Outro";
+  button.setAttribute("data-end", "90");
+  document.body.append(video, button);
+  expect(tryAutoSkipInDocument(document, { autoSkipIntro: false, autoSkipOutro: true, autoNextEpisode: false })).toBeNull();
+  expect(video.currentTime).toBe(15);
+  video.remove(); button.remove();
 });
 it("seeks an outro without a provider click", () => {
   const video = document.createElement("video");
