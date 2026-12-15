@@ -20,13 +20,14 @@ type Props = {
   frameRef: { current: HTMLIFrameElement | null }; onFullscreen: () => void;
   overlay?: ReactNode; onProgress?: (time: number, duration: number) => void;
   startAt?: number;
+  autoPlay?: boolean;
   mediaIdentity?: { type: "movie" | "tv"; id: string; season: number; episode: number };
   anime?: { aniId?: number | null; malId?: number | null; episode: number } | null;
   animeAudio?: "sub" | "dub";
 };
 
 /** Bridges the supplied player to existing identity, progress and secured media transport. */
-export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onFullscreen, overlay, onProgress, startAt = 0, mediaIdentity, anime, animeAudio = "sub" }: Props) {
+export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onFullscreen, overlay, onProgress, startAt = 0, autoPlay, mediaIdentity, anime, animeAudio = "sub" }: Props) {
   const resolve = useServerFn(resolveNativeStreams);
   const resolveFrame = useServerFn(resolveFrameStreams);
   const resolvePool = useServerFn(resolveSubtitlePool);
@@ -139,7 +140,7 @@ export function CustomPlayer({ src, title, source, onSourceChange, frameRef, onF
   const playerProps = useMemo(() => ({ servers: allServers, subtitles: allSubtitles }), [allServers, allSubtitles]);
   return <div className={theater ? "fixed inset-0 z-50 flex flex-col justify-center overflow-y-auto bg-background p-2 sm:p-8" : "min-w-0"}>
     {mode === "embed" ? <StreamPlayer src={fallbackSource ? customPlayerUrl(fallbackSource, type, id, season, episode) : src} title={title} frameRef={frameRef} connectionMode="direct" directSandbox={false} overlay={<>{overlay}<Popover><PopoverTrigger asChild><Button variant="outline" size="icon" aria-label="Player settings" title="Player settings" className="absolute left-3 top-3 z-40"><Settings2 /></Button></PopoverTrigger><PopoverContent className="space-y-3"><label className="text-sm">Player source</label><Select value={fallbackSource ?? source} onValueChange={value => { const provider = CUSTOM_PLAYER_SOURCES.find(item => item.id === value); if (provider) { setFallbackSource(provider.id); onSourceChange(provider.id); } }}><SelectTrigger aria-label="Player source"><SelectValue /></SelectTrigger><SelectContent>{CUSTOM_PLAYER_SOURCES.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}</SelectContent></Select><Button asChild variant="ghost" size="sm"><Link to="/settings"><Settings2 />Personalization</Link></Button><Button variant="ghost" size="sm" onClick={() => setReload(value => value + 1)}>Retry custom player</Button></PopoverContent></Popover><Button variant="outline" size="icon" aria-label="Fullscreen player" title="Fullscreen player" onClick={onFullscreen} className="absolute right-3 top-3 z-40"><Maximize /></Button></>} />
-      : allServers.length && !(mega.loading && !mega.servers.length && anime) ? <UploadedPlayer key={identity} {...playerProps} title={title} storageKey={identity} startAt={restoreAt} autoPlay={prefs.autoStart} settingsContent={<>
+      : allServers.length && !(mega.loading && !mega.servers.length && anime) ? <UploadedPlayer key={identity} {...playerProps} title={title} storageKey={identity} startAt={restoreAt} autoPlay={autoPlay ?? prefs.autoStart} settingsContent={<>
         <label className="block text-xs text-muted-foreground">Stream source</label>
         <Select value={nativeSource} onValueChange={value => { const provider = FRAMEXTV_PROVIDERS.find(item => item.id === value); if (provider) setNativeSource(provider.id); else if (value === "vidrock" || value === "all") setNativeSource(value); }}><SelectTrigger aria-label="Stream source"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All sources · best quality</SelectItem>{FRAMEXTV_PROVIDERS.map(item => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}<SelectItem value="vidrock">VidRock</SelectItem></SelectContent></Select>
         <Button asChild variant="ghost" size="sm"><Link to="/settings"><Settings2 />Personalization</Link></Button>

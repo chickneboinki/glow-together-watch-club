@@ -4,6 +4,9 @@ import { useState } from "react";
 import { tmdb } from "@/lib/tmdb.functions";
 import { Grid, img, Player, Shell, Status } from "./Shell";
 
+import { PlaybackOptions } from "./PlaybackOptions";
+import { requestWatchLaunch } from "@/lib/watch-launch";
+
 const pill = "h-12 px-5 rounded-full border border-border bg-background/40 backdrop-blur font-bold text-sm inline-flex items-center gap-2";
 
 export function Detail({ id, type }: { id: string; type: "movie" | "tv" }) {
@@ -31,12 +34,13 @@ export function Detail({ id, type }: { id: string; type: "movie" | "tv" }) {
             <p className="mt-5 text-base opacity-90 leading-relaxed">{d.overview}</p>
             <div className="flex flex-wrap gap-3 mt-7">
               {type === "tv"
-                ? <Link to="/watch/tv/$id" params={{ id }} search={{ s: 1, e: 1 }} className="h-12 px-7 rounded-full bg-foreground text-background font-bold inline-flex items-center gap-2">▶ Watch Now</Link>
-                : <Link to="/watch/$id" params={{ id }} className="h-12 px-7 rounded-full bg-foreground text-background font-bold inline-flex items-center gap-2">▶ Watch Now</Link>}
+                ? <Link to="/watch/tv/$id" params={{ id }} search={{ s: 1, e: 1 }} onClick={() => requestWatchLaunch(type, id)} className="h-12 px-7 rounded-full bg-foreground text-background font-bold inline-flex items-center gap-2">▶ Watch Now</Link>
+                : <Link to="/watch/$id" params={{ id }} onClick={() => requestWatchLaunch(type, id)} className="h-12 px-7 rounded-full bg-foreground text-background font-bold inline-flex items-center gap-2">▶ Watch Movie</Link>}
               <button className={pill}>＋ My List</button>
               {yt && <button onClick={() => setTrailer(true)} className={pill}>▷ Trailer</button>}
               <button aria-label="Share" onClick={() => navigator.clipboard?.writeText(location.href)} className="h-12 w-12 rounded-full border border-border bg-background/40 grid place-items-center">⤴</button>
             </div>
+            {type === "tv" && <PlaybackOptions />}
           </div>
           {d.poster_path && <img src={img(d.poster_path, "w500")} alt={title} className="hidden lg:block w-60 rounded-2xl ring-1 ring-border shadow-2xl rotate-2" />}
         </div>

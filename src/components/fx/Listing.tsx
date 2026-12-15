@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { tmdb, type TmdbItem } from "@/lib/tmdb.functions";
@@ -18,17 +18,19 @@ export function Listing({ title, subtitle, type, params, sections, hero, searchP
   const genres = useQuery({ queryKey: ["genres", type], queryFn: () => tmdb({ data: { path: `/genre/${type}/list` } }) });
   const filtered = !!(genre || year || rating || sort || q.trim());
   const base = { ...params, ...(genre ? { with_genres: [params?.["with_genres"], genre].filter(Boolean).join(",") } : {}), ...(year ? { [type === "tv" ? "first_air_date_year" : "primary_release_year"]: year } : {}), ...(rating ? { "vote_average.gte": rating, "vote_count.gte": "100" } : {}), ...(sort ? { sort_by: sort } : {}) };
-  const rails = useQueries({ queries: sections.map(s => ({ queryKey: ["list", s.path, params, s.params], queryFn: () => tmdb({ data: { path: s.path, params: { ...params, ...s.params } } }) })) });
-  const fq = useQuery({
+  const featured = useQuery({ queryKey: ["list", sections[0]?.path, params, sections[0]?.params, 1], enabled: Boolean(hero && sections[0]), queryFn: () => tmdb({ data: { path: sections[0]?.path ?? `/discover/${type}`, params: { ...params, ...sections[0]?.params, page: "1" } } }) });
+  const fq = useInfiniteQuery({
     queryKey: ["filtered", type, base, q, view],
     enabled: filtered || view === "grid",
-    queryFn: () => q.trim() ? tmdb({ data: { path: `/search/${type}`, params: { query: q.trim() } } }) : tmdb({ data: { path: `/discover/${type}`, params: base } }),
+    initialPageParam: 1,
+    getNextPageParam: (last: { page: number; total_pages: number; results: TmdbItem[] }) => last.page < Math.min(last.total_pages, 500) ? last.page + 1 : undefined,
+    queryFn: ({ pageParam }) => q.trim() ? tmdb({ data: { path: `/search/${type}`, params: { query: q.trim(), page: String(pageParam) } } }) : tmdb({ data: { path: `/discover/${type}`, params: { ...base, page: String(pageParam) } } }),
   });
   const years = Array.from({ length: 40 }, (_, i) => String(new Date().getFullYear() - i));
-  const heroItem: TmdbItem | undefined = hero ? (rails[0]?.data?.results ?? [])[0] : undefined;
+  const heroItem: TmdbItem | undefined = hero ? (featured.data?.results ?? [])[0] : undefined;
   return (
     <Shell bare={hero}>
-      {heroItem && <Hero item={heroItem} type={type} others={(rails[0]?.data?.results ?? []).slice(0, 5)} />}
+      {heroItem && <Hero item={heroItem} type={type} others={(featured.data?.results ?? []).slice(0, 5)} />}
       <div className={hero ? "px-4 sm:px-6 lg:px-10 pb-16" : ""}>
         <div className="flex flex-wrap items-end justify-between gap-4 mt-8">
           <div>
@@ -36,12 +38,13 @@ export function Listing({ title, subtitle, type, params, sections, hero, searchP
             <p className="text-sm text-muted-foreground mt-2">{subtitle}</p>
           </div>
           <div className="flex items-center gap-2">
-            <input data-no-live-search value={q} onChange={e => setQ(e.target.value)} placeholder={searchPlaceholder} className="h-9 w-56 rounded-full border border-border bg-secondary/60 px-4 text-xs outline-none" />
+            <input aria-label={searchPlaceholder} data-no-live-search value={q} onChange={e => setQ(e.target.value)} placeholder={searchPlaceholder} className="h-9 w-56 rounded-full border border-border bg-secondary/60 px-4 text-xs outline-none" />
             <div className="flex rounded-full border border-border p-0.5 bg-secondary/60">
               {(["rails", "grid"] as const).map(v => <button key={v} onClick={() => setView(v)} className={`h-8 px-3 rounded-full text-xs font-bold capitalize ${view === v ? "bg-foreground text-background" : "text-muted-foreground"}`}>{v}</button>)}
             </div>
           </div>
         </div>
+        <div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold"><Link to="/live" className="catalog-more">Live TV guide</Link><Link to="/live" search={{ category: "Sports Highlights" }} className="catalog-more">Free sports channels</Link><Link to="/sports" className="catalog-more">Sports match centre</Link></div>
         <div className="flex flex-wrap gap-2 mt-4">
           <select aria-label="Genre" value={genre} onChange={e => setGenre(e.target.value)} className={sel}><option value="">All genres</option>{(genres.data?.genres ?? []).map((g: any) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
           <select aria-label="Year" value={year} onChange={e => setYear(e.target.value)} className={sel}><option value="">Any year</option>{years.map(y => <option key={y}>{y}</option>)}</select>
@@ -49,8 +52,8 @@ export function Listing({ title, subtitle, type, params, sections, hero, searchP
           <select aria-label="Sort" value={sort} onChange={e => setSort(e.target.value)} className={sel}><option value="">Sort: default</option><option value="popularity.desc">Most popular</option><option value="vote_average.desc">Top rated</option><option value={type === "tv" ? "first_air_date.desc" : "primary_release_date.desc"}>Newest</option></select>
         </div>
         {filtered || view === "grid"
-          ? <div className="mt-8">{fq.data ? <Grid items={fq.data.results ?? []} type={type} /> : <Status error={fq.error} />}</div>
-          : sections.map((s, i) => rails[i]?.data ? <Rail key={s.label} title={s.label} subtitle={s.subtitle} items={rails[i]!.data.results ?? []} type={type} /> : <Status key={s.label} error={rails[i]?.error} />)}
+          ? <div className="mt-8">{fq.data ? <Grid items={uniqueTitles(fq.data.pages.flatMap(page => page.results ?? []))} type={type} /> : <Status error={fq.error} />}{fq.hasNextPage && <button className="catalog-more" disabled={fq.isFetchingNextPage} onClick={() => void fq.fetchNextPage()}>{fq.isFetchingNextPage ? "Loading more titles…" : "Show more titles"}</button>}{fq.isError && fq.data && <p role="alert">More titles couldn’t load. Try again.</p>}</div>
+          : sections.map(section => <ExpandedRail key={section.label} section={section} type={type} params={params} />)}
       </div>
     </Shell>
   );
@@ -90,4 +93,21 @@ function Hero({ item, type, others }: { item: TmdbItem; type: "movie" | "tv"; ot
       </div>
     </section>
   );
+}
+
+function uniqueTitles(items: TmdbItem[]): TmdbItem[] {
+  const seen = new Set<number>();
+  return items.filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; });
+}
+function ExpandedRail({ section, type, params }: { section: Section; type: "movie" | "tv"; params?: Record<string, string> | undefined }) {
+  const query = useInfiniteQuery({
+    queryKey: ["expanded-list", section.path, params, section.params], initialPageParam: 1, staleTime: 5 * 60_000,
+    queryFn: ({ pageParam }) => tmdb({ data: { path: section.path, params: { ...params, ...section.params, page: String(pageParam) } } }),
+    getNextPageParam: (last: { page: number; total_pages: number; results: TmdbItem[] }) => last.page < Math.min(last.total_pages, 500) ? last.page + 1 : undefined,
+  });
+  if (!query.data) return <Status error={query.error} />;
+  return <div><Rail title={section.label} subtitle={section.subtitle} items={uniqueTitles(query.data.pages.flatMap(page => page.results ?? []))} type={type} />
+    {query.hasNextPage && <button className="catalog-more mt-3" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Loading more titles…" : `More ${section.label}`}</button>}
+    {query.isError && <p role="alert" className="mt-2 text-sm text-muted-foreground">More titles couldn’t load. Try again.</p>}
+  </div>;
 }

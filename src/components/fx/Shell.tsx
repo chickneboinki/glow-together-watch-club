@@ -6,6 +6,8 @@ import { AccountAccess } from "./AccountAccess";
 
 export const img = (p?: string | null, size = "w500") => (p ? `https://image.tmdb.org/t/p/${size}${p}` : "");
 
+import { moveTvFocus, type Direction } from "@/lib/tv-focus";
+
 const nav = [
   ["/", "Home"], ["/movies", "Movies"], ["/tv", "TV"], ["/anime", "Anime"], ["/reels", "Reels"], ["/live", "Live TV"], ["/sports", "Sports"], ["/party", "Parties"],
 ] as const;
@@ -24,7 +26,15 @@ export function Shell({ children, bare }: { children: ReactNode; bare?: boolean 
   const navigate = useNavigate();
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ref.current?.focus(); } };
+    const h = (e: KeyboardEvent) => {
+      if (!e.defaultPrevented && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && !active.closest('input, textarea, select, [role="slider"], [role="menu"], [role="listbox"], [data-tv-player]')) {
+          const root = document.querySelector<HTMLElement>('.watch-immersive') ?? document.querySelector<HTMLElement>('.fx-shell');
+          if (root && moveTvFocus(root, e.key as Direction)) e.preventDefault();
+        }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ref.current?.focus(); } };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, []);

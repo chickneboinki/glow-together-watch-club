@@ -1,3 +1,4 @@
+import { moveTvFocus, type Direction } from "@/lib/tv-focus";
 import { NativePlayerVideo } from "@/components/fx/NativePlayerVideo";
 import { Button } from "@/components/ui/button";
 import {
@@ -413,6 +414,10 @@ export function CustomPlayer({
     }
   }, []);
 
+  useEffect(() => {
+    if (autoPlay) containerRef.current?.focus();
+  }, [autoPlay]);
+
   const togglePiP = useCallback(async () => {
     const video = videoRef.current;
     if (!video) return;
@@ -501,6 +506,22 @@ export function CustomPlayer({
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement;
+      if (["MediaPlayPause", "MediaPlay", "MediaPause"].includes(event.key)) {
+        event.preventDefault(); event.stopPropagation();
+        const video = videoRef.current;
+        if (event.key === "MediaPlayPause" || event.key === "MediaPlay" && video?.paused || event.key === "MediaPause" && video && !video.paused) togglePlay();
+        registerActivity(); return;
+      }
+      if (target.closest('[role="menu"], [role="listbox"], [role="slider"]') || target.matches('input, textarea, select')) return;
+      if (event.key === "Enter" && target === containerRef.current) {
+        event.preventDefault(); togglePlay(); registerActivity(); return;
+      }
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        event.preventDefault(); event.stopPropagation(); registerActivity();
+        if (!controlsVisible && (event.key === "ArrowLeft" || event.key === "ArrowRight")) { skip(event.key === "ArrowLeft" ? -10 : 10); return; }
+        requestAnimationFrame(() => { if (containerRef.current) moveTvFocus(containerRef.current, event.key as Direction); });
+        return;
+      }
       if (
         ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) ||
         target.isContentEditable
@@ -555,6 +576,7 @@ export function CustomPlayer({
     },
     [
       changeRate,
+      controlsVisible,
       preferences.playbackRate,
       preferences.volume,
       registerActivity,
@@ -633,6 +655,7 @@ export function CustomPlayer({
     <div
       ref={containerRef}
       tabIndex={0}
+      data-tv-player
       onKeyDown={onKeyDown}
       onPointerMove={(event) => {
         if (event.pointerType === "mouse" && Date.now() - lastActivityRef.current > 250) {

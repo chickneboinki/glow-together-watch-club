@@ -32,6 +32,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SLEEP_CHOICES } from "@/lib/binge-controls";
 import { needsExplicitTmdbMovie } from "@/lib/movie-identity";
 
+import { consumeWatchLaunch } from "@/lib/watch-launch";
+
 const pill = "h-9 px-3.5 rounded-full border border-border bg-secondary/50 backdrop-blur text-[13px] font-bold inline-flex items-center gap-1.5 hover:bg-secondary transition-colors";
 
 export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisodes, children }: { id: string; type: "movie" | "tv"; src: string; sub?: string; s?: number; e?: number; nextEpisode?: { s: number; e: number } | null; seasonEpisodes?: TmdbEpisodeInput[]; children?: ReactNode }) {
@@ -50,6 +52,28 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
   const keepFullscreenRef = useRef<string | null>(null);
   const [fullscreenBlocked, setFullscreenBlocked] = useState(false);
   const playerRoot = useRef<HTMLDivElement>(null);
+  const [immersive, setImmersive] = useState(false);
+  const [watchRequested, setWatchRequested] = useState(false);
+  const launchChecked = useRef("");
+  useEffect(() => {
+    const identity = `${type}:${id}`;
+    if (launchChecked.current === identity) return;
+    launchChecked.current = identity;
+    if (consumeWatchLaunch(type, id)) { setWatchRequested(true); setImmersive(true); }
+  }, [id, type]);
+  useEffect(() => {
+    if (!immersive) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const back = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !["Escape", "BrowserBack", "GoBack"].includes(event.key)) return;
+      event.preventDefault();
+      if (document.fullscreenElement) void document.exitFullscreen();
+      setImmersive(false);
+    };
+    window.addEventListener("keydown", back);
+    return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", back); };
+  }, [immersive]);
   const stopPlayback = useCallback(() => {
     playerRoot.current?.querySelector<HTMLVideoElement>("video")?.pause();
     setResume(last.current.time);
@@ -211,7 +235,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
     setFullscreenBlocked(result === "unsupported");
     if (result === "unsupported") setIsFull(false);
   };
-  useEffect(() => { const pref = readPreferences(); setAudio(pref.animeAudio); setAnimeServer(pref.animeServer); setSource(type === "movie" && needsExplicitTmdbMovie(id) && pref.defaultPlayer === "framextv" ? "custom" : pref.defaultPlayer); setCustomSource(type === "movie" && needsExplicitTmdbMovie(id) ? "vidlink" : "autoembed"); }, [id, type]);
+  useEffect(() => { const pref = readPreferences(); setAudio(pref.animeAudio); setAnimeServer(pref.animeServer); setSource(watchRequested || type === "movie" && needsExplicitTmdbMovie(id) && pref.defaultPlayer === "framextv" ? "custom" : pref.defaultPlayer); setCustomSource(type === "movie" && needsExplicitTmdbMovie(id) ? "vidlink" : "autoembed"); }, [id, type, watchRequested]);
   const resolvedDub = resolveShowEpisode(ani.data, {
     mediaType: type,
     seasons: tmdbSeasons,
@@ -320,7 +344,8 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
             </div>
           )}
         </div>
-        <div ref={playerRoot} data-episode-player className="mt-4 [&:fullscreen]:mt-0 [&:fullscreen]:bg-background [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen>div]:w-full [&:fullscreen>div]:h-full [&:fullscreen_[data-player-wrapper]]:h-full [&:fullscreen_[data-player-wrapper]]:aspect-auto [&:fullscreen_[data-player-wrapper]]:rounded-none [&:fullscreen_details]:hidden">
+        <div ref={playerRoot} data-episode-player data-testid="episode-player" className={`${immersive ? "watch-immersive" : "mt-4"} [&:fullscreen]:mt-0 [&:fullscreen]:bg-background [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen>div]:w-full [&:fullscreen>div]:h-full [&:fullscreen_[data-player-wrapper]]:h-full [&:fullscreen_[data-player-wrapper]]:aspect-auto [&:fullscreen_[data-player-wrapper]]:rounded-none [&:fullscreen_details]:hidden`}>
+          {immersive && <Button variant="outline" className="absolute left-4 top-4 z-50" onClick={() => setImmersive(false)}>Back to watch page</Button>}
           {binge.prompt || binge.sleeping ? (
             <div role="dialog" aria-modal="true" aria-label={binge.prompt ? "Are you still watching?" : "Sleep timer finished"} className="flex aspect-video min-h-56 flex-col items-center justify-center gap-4 bg-background p-6 text-center ring-1 ring-border">
               <h2 className="text-xl font-semibold">{binge.prompt ? "Are you still watching?" : "Sleep timer finished"}</h2>
@@ -341,7 +366,7 @@ export function WatchView({ id, type, src, sub, s, e, nextEpisode, seasonEpisode
           ) : source === "custom2" ? (
             <CustomPlayer2 key={playbackIdentity} startAt={startAt} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} onProgress={reportProgress} />
           ) : source === "custom" ? (
-            <CustomPlayer key={playbackIdentity} startAt={startAt} src={playSrc} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} source={customSource} onSourceChange={setCustomSource} frameRef={frameRef} onFullscreen={() => void fullscreen()} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} anime={isAnime ? resolvedDub : null} animeAudio={audio} onProgress={reportProgress} />
+            <CustomPlayer key={playbackIdentity} startAt={startAt} {...(watchRequested ? { autoPlay: true } : {})} src={playSrc} title={`${title}${year ? ` (${year})` : ""}${type === "tv" ? ` — S${s ?? 1}E${e ?? 1}` : ""}`} source={customSource} onSourceChange={setCustomSource} frameRef={frameRef} onFullscreen={() => void fullscreen()} overlay={skipOverlay} mediaIdentity={{ type, id, season: s ?? 1, episode: providerEpisode }} anime={isAnime ? resolvedDub : null} animeAudio={audio} onProgress={reportProgress} />
           ) : (
             <Player
               key={playbackIdentity}

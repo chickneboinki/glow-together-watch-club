@@ -748,3 +748,34 @@ video:not([style*="filter"]):fullscreen, .player-fs video:not([style*="filter"])
   .epg-player-info { padding-bottom: 4px; }
   .epg-player-info > p, .epg-player-info > button { margin-top: 10px; }
 }
+
+/* Remote navigation must retain a visible focus indicator on every TV control. */
+.fx-shell :is(a, button, input, select, [tabindex]):focus-visible,
+[data-tv-player] :is(button, input, [tabindex]):focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+.catalog-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+.catalog-more:disabled { opacity: 0.6; }
+.watch-immersive {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--background);
+}
+.watch-immersive > div { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.watch-immersive [data-tv-player] { height: 100%; aspect-ratio: auto; border-radius: 0; }

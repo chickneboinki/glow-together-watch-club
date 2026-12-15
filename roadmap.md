@@ -31,3 +31,10 @@
 # Episode skip repair
 - [x] Guard early outro/ad completion events and stale episode transitions across players
 - [x] Run only focused playback regressions and one browser event check
+
+# TV browsing and watch launch
+- [ ] Expand movie, TV and anime collections with on-demand additional titles
+- [ ] Add series automation settings on info pages and Custom Player 1 immersive watch launch
+- [ ] Add directional focus and media-button controls to Custom Player 1
+- [ ] Run focused rules and one browser check
+- [ ] Fully native Firestick APK: blocked because this project cannot add native apps; requires a separate Android TV project and physical Firestick verification
